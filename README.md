@@ -51,12 +51,11 @@ navegador ──HTTP──> servidor local (Python) ──TLS + protobuf──> 
 - `protocol.py` é um protobuf mínimo (umas 80 linhas) para os poucos campos usados.
 - `server.py` serve a página (`web/`) e a API JSON.
 
-Mais detalhes do protocolo, inclusive o que aprendi tentando busca por voz, em [docs/protocolo.md](docs/protocolo.md).
+Mais detalhes do protocolo em [docs/protocolo.md](docs/protocolo.md). Para colocar para rodar com a ajuda de um agente de IA, veja [AGENTS.md](AGENTS.md).
 
 ## Limitações
 
 - **Ligar a TV**: desligada, ela sai do Wi-Fi, então o botão só desliga. Só funciona se a TV tiver opção de manter a rede em espera.
-- **Busca por voz**: ficou de fora. A TV aceita o áudio pelo protocolo, mas o reconhecimento não ficou confiável.
 - **Texto**: é digitado tecla a tecla, sem acentos nem maiúsculas.
 - O protocolo não é documentado pelo Google e pode mudar. Testado em uma TCL com Android TV 9.
 
