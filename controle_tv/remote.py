@@ -54,9 +54,14 @@ class Remote(threading.Thread):
         return {"host": self.host, "connected": self.connected,
                 "needs_pairing": self.needs_pairing, "error": self.error, **self.info}
 
-    def send(self, msg):
-        if not self.connected:
-            return False
+    def send(self, msg, wait=3):
+        # a TV derruba a conexão de vez em quando e a reconexão leva uma fração
+        # de segundo: vale esperar um pouco em vez de perder o comando
+        deadline = time.time() + wait
+        while not self.connected:
+            if self.needs_pairing or time.time() >= deadline:
+                return False
+            time.sleep(0.05)
         self.out.put(msg)
         try:
             self.wake_w.send(b"x")
@@ -129,6 +134,8 @@ class Remote(threading.Thread):
                     self.state.set("paired", False)
                 else:
                     self.error = "TV inacessível em %s (%s)" % (self.host, exc)
+                if got_message:
+                    log("conexão com a TV caiu (%s), reconectando" % exc)
             finally:
                 self.connected = False
                 if sock:
@@ -139,7 +146,9 @@ class Remote(threading.Thread):
                 while not self.out.empty():
                     self.out.get_nowait()
             if not self.needs_pairing:
-                time.sleep(self.retry_delay)
+                # sessão que estava funcionando reconecta na hora; se nem chegou
+                # a conectar (TV desligada), espera antes de tentar de novo
+                time.sleep(0.2 if got_message else self.retry_delay)
 
     def handle(self, sock, fields):
         if 1 in fields:  # remote_configure: a TV diz o que suporta e quem é

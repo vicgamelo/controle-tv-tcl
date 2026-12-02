@@ -137,6 +137,41 @@ class ConnectionTest(unittest.TestCase):
         self.assertTrue(wait_until(lambda: not remote.connected))  # a TV fechou: volta a reconectar
         self.assertFalse(remote.needs_pairing)
 
+    def test_key_pressed_while_reconnecting_is_delivered(self):
+        # a TV derruba a conexão de vez em quando; a tecla apertada nesse
+        # intervalo tem que esperar a reconexão em vez de falhar
+        keys, sessions = [], []
+
+        def script(conn):
+            sessions.append(len(sessions))
+            conn.send(CONFIGURE)
+            conn.recv()
+            conn.send(fb(2, b""))
+            conn.recv()
+            if len(sessions) == 1:
+                return  # primeira sessão: a TV fecha logo depois de conectar
+            keys.append(first(parse(first(parse(conn.recv()), 10)), 1))
+
+        tv = FakeTV(self.tv, self.client, script, sessions=2)
+        remote = Remote("127.0.0.1", self.client, MemState(paired=True), port=tv.port)
+        remote.start()
+        self.assertTrue(wait_until(lambda: sessions and not remote.connected))
+        self.assertTrue(remote.key(3))
+        tv.join()
+        self.assertEqual(keys, [3])
+        self.assertFalse(remote.needs_pairing)
+
+    def test_key_gives_up_when_tv_stays_unreachable(self):
+        listener = socket.create_server(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        listener.close()
+        remote = Remote("127.0.0.1", self.client, MemState(paired=True), port=port)
+        remote.retry_delay = 0.05
+        remote.start()
+        started = time.time()
+        self.assertFalse(remote.send(b"x", wait=0.3))
+        self.assertLess(time.time() - started, 1)
+
     def test_repeated_refusal_asks_for_new_pairing(self):
         listener = socket.create_server(("127.0.0.1", 0))
 
