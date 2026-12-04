@@ -86,7 +86,18 @@ def make_handler(ctx):
                 if not remote.key(code):
                     return 503, {"error": remote.error or "sem conexão com a TV"}
             elif self.path == "/api/text":
-                text = unicodedata.normalize("NFKD", str(data.get("text", "")).lower())
+                text = str(data.get("text", ""))
+                if not text:
+                    return 400, {"error": "texto vazio"}
+                if remote.field_counter is not None:
+                    # campo de texto aberto na TV: vai exatamente como foi digitado
+                    if not remote.send_text(text):
+                        return 503, {"error": remote.error or "sem conexão com a TV"}
+                    return None
+                if any(char not in CHARS for char in text):
+                    # tecla a tecla não dá maiúscula, acento nem símbolo; melhor
+                    # recusar do que mandar uma senha diferente da digitada
+                    return 409, {"error": "Selecione o campo de texto na TV (OK) para enviar maiúsculas, acentos ou símbolos"}
                 for char in text:
                     if char in CHARS:
                         if not remote.key(CHARS[char]):

@@ -14,7 +14,13 @@ class FakeRemote:
         self.connected = True
         self.error = None
         self.keys = []
+        self.texts = []
+        self.field_counter = None
         self.was_paired = False
+
+    def send_text(self, text):
+        self.texts.append(text)
+        return self.connected
 
     def status(self):
         return {"host": "10.0.0.5", "connected": self.connected, "needs_pairing": False, "error": self.error,
@@ -131,10 +137,28 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/key", raw=b'["power"]')[0], 400)
         self.assertEqual(self.remote.keys, [])
 
-    def test_text_is_typed_without_accents(self):
-        self.assertEqual(self.post("/api/text", {"text": "Olá, TV 9"})[0], 200)
+    def test_simple_text_without_open_field_goes_key_by_key(self):
+        self.assertEqual(self.post("/api/text", {"text": "ola, tv 9"})[0], 200)
         # o l a , espaço t v espaço 9
         self.assertEqual(self.remote.keys, [43, 40, 29, 55, 62, 48, 50, 62, 16])
+        self.assertEqual(self.remote.texts, [])
+
+    def test_password_is_never_mangled_without_open_field(self):
+        for text in ("Senha123", "olá", "a#b"):
+            status, body = self.post("/api/text", {"text": text})
+            self.assertEqual(status, 409, text)
+            self.assertIn("campo de texto", body["error"])
+        self.assertEqual((self.remote.keys, self.remote.texts), ([], []))
+
+    def test_open_field_receives_exact_text(self):
+        self.remote.field_counter = 7
+        self.assertEqual(self.post("/api/text", {"text": "Ab#ç 9!"})[0], 200)
+        self.assertEqual((self.remote.texts, self.remote.keys), (["Ab#ç 9!"], []))
+        self.remote.connected, self.remote.error = False, "TV inacessível"
+        self.assertEqual(self.post("/api/text", {"text": "x"}), (503, {"error": "TV inacessível"}))
+
+    def test_empty_text(self):
+        self.assertEqual(self.post("/api/text", {"text": ""})[0], 400)
 
     def test_app_launch_and_errors(self):
         self.assertEqual(self.post("/api/app", {"id": "com.x"})[0], 200)

@@ -68,6 +68,14 @@ $('textForm').addEventListener('submit', async e => {
   const text = $('text').value;
   if (text && await post('/api/text', { text })) $('text').value = '';
 });
+// ocultar o que foi digitado (senhas)
+$('reveal').addEventListener('click', () => {
+  const hidden = $('text').type !== 'password';
+  $('text').type = hidden ? 'password' : 'text';
+  $('reveal').setAttribute('aria-pressed', String(hidden));
+  $('reveal').setAttribute('aria-label', hidden ? 'Mostrar texto' : 'Ocultar texto');
+  $('text').focus();
+});
 
 // pareamento
 $('pairStart').addEventListener('click', async () => {
@@ -150,6 +158,11 @@ async function refresh() {
   $('vol').textContent = s.volume == null ? 'VOL' : s.muted ? 'MUDO' : 'VOL ' + s.volume;
   $('mute').classList.toggle('is-on', !!s.muted);
   renderApps(s.apps, s.app);
+  $('fieldState').classList.toggle('ready', !!s.keyboard);
+  $('fieldState').textContent = !s.keyboard
+    ? 'Selecione o campo de texto na TV e aperte OK.'
+    : 'Campo aberto na TV' + (s.field_label ? ': ' + s.field_label : '')
+      + (s.field_length != null ? ' · ' + s.field_length + (s.field_length === 1 ? ' caractere' : ' caracteres') : '');
 }
 refresh();
 setInterval(refresh, 1500);

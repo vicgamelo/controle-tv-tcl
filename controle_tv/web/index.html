@@ -32,6 +32,8 @@
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2.5"/><circle cx="9" cy="12" r="2.5"/><circle cx="17" cy="18" r="2.5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-del" viewBox="0 0 24 24"><path d="M21 5H8l-6 7 6 7h13z"/><path d="m16 9-6 6M10 9l6 6"/></symbol>
   </defs>
 </svg>
 
@@ -107,8 +109,13 @@
 
       <form class="card" id="textForm">
         <label for="text"><h2>Digitar na TV</h2></label>
+        <p class="field-state" id="fieldState">Selecione o campo de texto na TV e aperte OK.</p>
         <div class="field">
-          <input id="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Busca, nome de filme…">
+          <div class="input-wrap">
+            <input id="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Texto, e-mail ou senha">
+            <button type="button" class="ghost reveal" id="reveal" aria-label="Ocultar texto" aria-pressed="false"><svg><use href="#i-eye"/></svg></button>
+          </div>
+          <button type="button" class="key icon erase" data-key="del" data-repeat aria-label="Apagar na TV"><svg><use href="#i-del"/></svg></button>
           <button class="primary" aria-label="Enviar texto"><svg><use href="#i-send"/></svg></button>
         </div>
       </form>

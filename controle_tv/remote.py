@@ -1,4 +1,5 @@
 """Conexão de controle (porta 6466): envia teclas e acompanha o estado da TV."""
+import os
 import queue
 import select
 import socket
@@ -27,6 +28,26 @@ CHARS = {" ": 62, ".": 56, ",": 55, "-": 69, "@": 77, "/": 76, "\n": 66,
          **{str(d): 7 + d for d in range(10)}}
 
 
+IME_DEBUG = bool(os.environ.get("CONTROLE_TV_IME_DEBUG"))
+
+
+def describe_ime(fields):
+    """Estrutura de uma mensagem de teclado com os textos trocados pelo tamanho."""
+    def walk(data, depth=0):
+        out = {}
+        for num, values in parse(data).items():
+            shown = []
+            for value in values:
+                if isinstance(value, bytes):
+                    inner = walk(value, depth + 1) if depth < 4 and value and value[0] in (8, 10, 16, 18, 24, 26, 34, 42, 48, 50, 98) else None
+                    shown.append(inner if inner else "<%d bytes>" % len(value))
+                else:
+                    shown.append(value)
+            out[num] = shown if len(shown) > 1 else shown[0]
+        return out
+    return {num: walk(fields[num][0]) for num in (20, 21, 22) if num in fields}
+
+
 def log(text):
     print(time.strftime("%H:%M:%S"), text, flush=True)
 
@@ -48,7 +69,10 @@ class Remote(threading.Thread):
         self.retry_delay = 2
         self.features = FEATURES
         self.info = {"on": None, "volume": None, "volume_max": None, "muted": None,
-                     "app": None, "model": None}
+                     "app": None, "model": None, "keyboard": False, "field_label": None, "field_length": None}
+        # contadores do campo de texto em foco na TV; o texto só é aceito com eles
+        self.ime_counter = None
+        self.field_counter = None
 
     def status(self):
         return {"host": self.host, "connected": self.connected,
@@ -71,6 +95,35 @@ class Remote(threading.Thread):
 
     def key(self, code, direction=SHORT):
         return self.send(fb(10, fv(1, code) + fv(2, direction)))
+
+    def send_text(self, text):
+        """Escreve o texto exato (maiúsculas, acentos, símbolos) no campo em foco na TV.
+
+        Usa o mesmo caminho do teclado do celular no app oficial. Só funciona
+        com um campo de texto aberto na TV; o texto nunca é registrado em log.
+        """
+        if self.field_counter is None:
+            return False
+        size = len(text)
+        if IME_DEBUG:
+            log("ime -> contadores %s/%s, %d caracteres" % (self.ime_counter, self.field_counter, size))
+        edit = fv(1, 1) + fb(2, fv(1, size) + fv(2, size) + fb(3, text.encode("utf-8")))
+        return self.send(fb(21, fv(1, self.ime_counter or 0) + fv(2, self.field_counter) + fb(3, edit)))
+
+    def _text_field(self, status, ime_counter=None):
+        """Guarda o estado do campo de texto que a TV informou (sem guardar o conteúdo)."""
+        if ime_counter:
+            self.ime_counter = ime_counter
+        counter = first(status, 1)
+        if counter is not None:
+            self.field_counter = counter
+        self.info["keyboard"] = True
+        label = first(status, 6, b"").decode("utf-8", "replace")
+        if label:
+            self.info["field_label"] = label
+        value = first(status, 2)
+        if value is not None:
+            self.info["field_length"] = len(value.decode("utf-8", "replace"))
 
     def open_link(self, link):
         return self.send(fb(90, fb(1, link.encode())))
@@ -151,6 +204,8 @@ class Remote(threading.Thread):
                 time.sleep(0.2 if got_message else self.retry_delay)
 
     def handle(self, sock, fields):
+        if IME_DEBUG and any(n in fields for n in (20, 21, 22)):
+            log("ime <- %s" % describe_ime(fields))
         if 1 in fields:  # remote_configure: a TV diz o que suporta e quem é
             config = parse(fields[1][0])
             self.features = (first(config, 1, FEATURES) & FEATURES) or FEATURES
@@ -166,10 +221,32 @@ class Remote(threading.Thread):
             self.state.set("paired", True)
         elif 8 in fields:  # ping
             sock.sendall(frame(fb(9, fv(1, first(parse(fields[8][0]), 1, 0)))))
-        elif 20 in fields:  # app em primeiro plano
-            app = first(parse(first(parse(fields[20][0]), 1, b"")), 12, b"")
+        elif 20 in fields:  # app em primeiro plano e, se houver, o campo de texto em foco
+            inject = parse(fields[20][0])
+            app_info = parse(first(inject, 1, b""))
+            app = first(app_info, 12, b"").decode("utf-8", "replace")
             if app:
-                self.info["app"] = app.decode("utf-8", "replace")
+                self.info["app"] = app
+            if 2 in inject:
+                self._text_field(parse(inject[2][0]), first(app_info, 1))
+            else:  # sem campo: o teclado fechou ou mudou de app
+                self.info.update(keyboard=False, field_label=None, field_length=None)
+                self.ime_counter = self.field_counter = None
+        elif 21 in fields:  # a TV mandou o conteúdo atual do campo
+            # os contadores daqui só valem se o campo ainda não foi informado:
+            # a TV manda 1/1 logo depois do campo real (ex.: 62), e usar esse
+            # 1 faz ela ignorar o texto
+            edit = parse(fields[21][0])
+            if self.ime_counter is None:
+                self.ime_counter = first(edit, 1)
+            if self.field_counter is None:
+                self.field_counter = first(edit, 2)
+            for info in edit.get(3, []):
+                value = first(parse(first(parse(info), 2, b"")), 3)
+                if value is not None:
+                    self.info["field_length"] = len(value.decode("utf-8", "replace"))
+        elif 22 in fields:  # a TV abriu o teclado num campo de texto
+            self._text_field(parse(first(parse(fields[22][0]), 2, b"")))
         elif 40 in fields:  # ligada / em espera
             self.info["on"] = bool(first(parse(fields[40][0]), 1, 0))
         elif 50 in fields:  # volume

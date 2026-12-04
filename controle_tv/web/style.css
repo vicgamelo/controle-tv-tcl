@@ -98,7 +98,14 @@ kbd { font: inherit; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; ba
 input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 14px; padding: 0 14px; height: 46px; }
 input::placeholder { color: #5d6678; }
-.field .primary { padding: 0; width: 46px; }
+.field .primary { padding: 0; width: 46px; flex: none; }
+.field .erase { width: 46px; min-height: 46px; border-radius: 14px; flex: none; }
+.input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.input-wrap input { padding-right: 42px; }
+.reveal { position: absolute; right: 7px; top: 7px; }
+.reveal[aria-pressed="true"] { color: var(--accent); }
+.field-state { color: var(--muted); font-size: 13px; margin-top: -4px; }
+.field-state.ready { color: var(--ok); }
 .pair p { color: var(--muted); font-size: 13.5px; }
 .pair form { display: flex; gap: 8px; }
 .pair input { text-align: center; letter-spacing: .3em; font-size: 19px; text-transform: uppercase; }

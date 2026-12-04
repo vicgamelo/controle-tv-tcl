@@ -26,6 +26,7 @@ Qualquer chamada à API age na TV de verdade, e pode ter alguém assistindo.
 - Pergunte antes de testar teclas, abrir apps ou mexer no volume. Para um teste discreto, aumente e diminua o volume uma vez e compare o `volume` do `/api/status`.
 - **Não teste o botão de ligar/desligar sem avisar.** Desligada, a TV sai do Wi-Fi e não dá para religar por aqui; alguém vai ter que levantar.
 - O servidor escuta em todas as interfaces por padrão, para o celular alcançar. Em rede que não seja a de casa, use `--bind 127.0.0.1`.
+- Texto enviado pela página pode ser senha. Não registre nem mostre o conteúdo; para depurar o teclado use `CONTROLE_TV_IME_DEBUG=1`, que registra só contadores e tamanhos.
 - O certificado e a chave do pareamento ficam em `~/.controle-tv/` (ou em `CONTROLE_TV_HOME`). Nunca copie esses arquivos para o repositório.
 
 ## Quando não funciona
@@ -91,5 +92,5 @@ Tarefas comuns:
 ## O que não dá para fazer
 
 - Ligar a TV pela rede, a menos que ela tenha opção de manter o Wi-Fi em espera.
-- Digitar texto com acentos ou maiúsculas: o texto vai tecla a tecla.
+- Digitar maiúsculas, acentos ou símbolos sem um campo de texto aberto na TV: aí o texto vai tecla a tecla e o servidor recusa o que não dá para mandar assim.
 - Garantir outros modelos: foi testado em uma TCL com Android TV 9, a partir de um macOS.

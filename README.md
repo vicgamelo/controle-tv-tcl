@@ -56,7 +56,7 @@ Mais detalhes do protocolo em [docs/protocolo.md](docs/protocolo.md). Para coloc
 ## Limitações
 
 - **Ligar a TV**: desligada, ela sai do Wi-Fi, então o botão só desliga. Só funciona se a TV tiver opção de manter a rede em espera.
-- **Texto**: é digitado tecla a tecla, sem acentos nem maiúsculas.
+- **Texto**: com um campo de texto aberto na TV vai exatamente como digitado (senhas inclusive). Sem campo aberto, só letras minúsculas, números e pontuação simples, tecla a tecla.
 - O protocolo não é documentado pelo Google e pode mudar. Testado em uma TCL com Android TV 9.
 
 ## Testes

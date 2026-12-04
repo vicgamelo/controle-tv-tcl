@@ -88,6 +88,66 @@ class HandleTest(unittest.TestCase):
         self.remote.handle(self.sock, parse(fb(40, b"")))  # proto3 omite o false
         self.assertIs(self.remote.info["on"], False)
 
+    def test_text_field_focus_is_tracked_without_keeping_the_text(self):
+        self.remote.info["app"] = "com.google.android.gms"
+        field = fb(2, fv(1, 7) + fb(2, "Sénha1".encode()) + fb(6, b"Senha"))
+        self.remote.handle(self.sock, parse(fb(20, fb(1, fv(1, 3) + fb(12, b"com.google.android.gms")) + field)))
+        self.assertEqual((self.remote.ime_counter, self.remote.field_counter), (3, 7))
+        info = self.remote.status()
+        self.assertEqual((info["keyboard"], info["field_label"], info["field_length"]), (True, "Senha", 6))
+        self.assertNotIn("Sénha1", repr(info))
+
+    def test_show_request_and_batch_edit_from_tv(self):
+        self.remote.handle(self.sock, parse(fb(22, fb(2, fv(1, 9)))))
+        self.assertEqual(self.remote.field_counter, 9)
+        self.assertTrue(self.remote.info["keyboard"])
+        echo = fb(21, fv(1, 4) + fv(2, 10) + fb(3, fv(1, 1) + fb(2, fv(1, 3) + fv(2, 3) + fb(3, b"abc"))))
+        self.remote.handle(self.sock, parse(echo))
+        self.assertEqual((self.remote.ime_counter, self.remote.field_counter, self.remote.info["field_length"]), (4, 9, 3))
+
+    def test_batch_edit_after_field_does_not_replace_its_counter(self):
+        # sequência real da TCL ao conectar com o campo de senha aberto
+        field = fb(20, fb(1, fv(1, 1) + fv(2, 145) + fb(12, b"com.google.android.gms")) + fb(2, fv(1, 62) + fv(5, 1)))
+        self.remote.handle(self.sock, parse(field))
+        self.remote.handle(self.sock, parse(fb(21, fv(1, 1) + fv(2, 1))))
+        self.assertEqual((self.remote.ime_counter, self.remote.field_counter), (1, 62))
+        self.remote.connected = True
+        self.remote.send_text("x")
+        self.assertEqual(first(parse(first(parse(self.remote.out.get_nowait()), 21)), 2), 62)
+
+    def test_batch_edit_alone_fills_unknown_counters(self):
+        self.remote.handle(self.sock, parse(fb(21, fv(1, 5) + fv(2, 8))))
+        self.assertEqual((self.remote.ime_counter, self.remote.field_counter), (5, 8))
+
+    def test_closing_the_keyboard_forgets_the_text_field(self):
+        # depois de confirmar a senha a TV manda só o app, sem o campo
+        self.remote.handle(self.sock, parse(fb(20, fb(1, fv(1, 3) + fb(12, b"com.a")) + fb(2, fv(1, 82)))))
+        self.remote.handle(self.sock, parse(fb(20, fb(1, fb(12, b"com.a")))))
+        self.assertIsNone(self.remote.field_counter)
+        self.assertFalse(self.remote.info["keyboard"])
+        self.assertEqual(self.remote.info["app"], "com.a")
+
+    def test_changing_app_forgets_the_text_field(self):
+        self.remote.handle(self.sock, parse(fb(20, fb(1, fv(1, 3) + fb(12, b"com.a")) + fb(2, fv(1, 7)))))
+        self.remote.handle(self.sock, parse(fb(20, fb(1, fb(12, b"com.b")))))
+        self.assertIsNone(self.remote.field_counter)
+        self.assertFalse(self.remote.info["keyboard"])
+
+    def test_send_text_needs_an_open_field(self):
+        self.remote.connected = True
+        self.assertFalse(self.remote.send_text("abc"))
+
+    def test_send_text_builds_batch_edit(self):
+        self.remote.connected = True
+        self.remote.ime_counter, self.remote.field_counter = 3, 7
+        self.assertTrue(self.remote.send_text("Ab#ç 9"))
+        edit = parse(first(parse(self.remote.out.get_nowait()), 21))
+        self.assertEqual((first(edit, 1), first(edit, 2)), (3, 7))
+        info = parse(first(edit, 3))
+        obj = parse(first(info, 2))
+        self.assertEqual((first(info, 1), first(obj, 1), first(obj, 2)), (1, 6, 6))
+        self.assertEqual(first(obj, 3).decode(), "Ab#ç 9")
+
     def test_commands_are_refused_while_disconnected(self):
         self.assertFalse(self.remote.key(3))
         self.assertFalse(self.remote.open_link("https://www.youtube.com"))
