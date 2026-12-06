@@ -66,6 +66,7 @@ controle_tv/
   server.py     HTTP: página e API
   web/          página (HTML, CSS e JS puros, sem build)
 tests/          unittest; fake_tv.py é uma TV de mentira com TLS
+app/            app Android em Flutter, fala direto com a TV (lib/src espelha os módulos acima)
 docs/protocolo.md  o que se sabe do protocolo
 ```
 
@@ -74,6 +75,8 @@ Rode os testes antes de entregar qualquer mudança. Eles não precisam de TV:
 ```bash
 python3 -m unittest discover -s tests -t .
 ```
+
+No app: `cd app && flutter test && flutter analyze`. Mudança de protocolo vale para os dois lados.
 
 Regras do projeto:
 
